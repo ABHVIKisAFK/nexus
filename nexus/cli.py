@@ -45,7 +45,11 @@ SYSTEM = (
     "saved_to. To open any PDF use open_pdf, not open_file. "
     "open_pdf ok=true only means the open command ran. "
     "To say where a downloaded file came from, call file_sources; "
-    "if it has no record, say so and never guess a source."
+    "if it has no record, say so and never guess a source. "
+    "If find_pdfs returns reused=true, tell the user the files were "
+    "already downloaded on downloaded_on and nothing new was "
+    "fetched; offer to refresh. Use research_history to list "
+    "past searches and downloads."
 )
 
 
