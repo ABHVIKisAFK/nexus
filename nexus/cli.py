@@ -43,7 +43,9 @@ SYSTEM = (
     "choices and ask; then call again with the chosen full path. "
     "Never say files were saved unless save_files returned "
     "saved_to. To open any PDF use open_pdf, not open_file. "
-    "open_pdf ok=true only means the open command ran."
+    "open_pdf ok=true only means the open command ran. "
+    "To say where a downloaded file came from, call file_sources; "
+    "if it has no record, say so and never guess a source."
 )
 
 
