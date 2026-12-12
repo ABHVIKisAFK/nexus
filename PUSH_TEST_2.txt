@@ -1,0 +1,4 @@
+NEXUS GITHUB BACKUP TEST
+Date: 12 December 2026
+Purpose: Verify automatic staging, committing and pushing.
+Status: Testing
