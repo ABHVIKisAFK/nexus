@@ -168,7 +168,16 @@ def trim(history):
 def run_agent(history):
     seen = set()
     for _ in range(MAX_STEPS):
-        msg = provider.chat(history, tools=tools.SCHEMAS)
+        # NEXUS_ROUTER_CHAT_HOOK
+        try:
+            from nexus import router as _router
+            _r_res = _router.route_chat(history, tools=tools.SCHEMAS, allow_fallback=True)
+            if _r_res.get("ok") and _r_res.get("message"):
+                msg = _r_res["message"]
+            else:
+                msg = provider.chat(history, tools=tools.SCHEMAS)
+        except Exception:
+            msg = provider.chat(history, tools=tools.SCHEMAS)
         calls = msg.get("tool_calls")
         if not calls:
             answer = msg.get("content") or ""
