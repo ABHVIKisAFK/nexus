@@ -1,0 +1,1 @@
+NEXUS GitHub connection test - 12 December 2026. SSH upload successful.
