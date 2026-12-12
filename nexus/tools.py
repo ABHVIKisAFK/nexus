@@ -318,3 +318,11 @@ try:
     TOOLS.update(_nexus_json_check.TOOLS)
 except Exception:
     pass
+
+# NEXUS_BRIEFING_HOOK
+try:
+    from nexus import briefing as _nexus_briefing
+    SCHEMAS.extend(_nexus_briefing.SCHEMAS)
+    TOOLS.update(_nexus_briefing.TOOLS)
+except Exception:
+    pass

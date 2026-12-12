@@ -214,6 +214,14 @@ def main():
             print("reset  - start a new conversation")
             print("exit   - leave NEXUS")
             print("Anything else is sent to the AI, which can use tools.")
+        elif text == "tools":
+            # NEXUS_CLI_TOOLS_CMD
+            try:
+                from nexus import tools as _t
+                _names = sorted(getattr(_t, "TOOLS", {}).keys())
+                print(f"Registered tools ({len(_names)}): " + ", ".join(_names))
+            except Exception as _exc:
+                print(f"Tools list error: {_exc}")
         elif text == "status":
             # NEXUS_STATUS_UPGRADE
             try:
