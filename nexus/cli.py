@@ -222,6 +222,16 @@ def main():
                 print(f"Registered tools ({len(_names)}): " + ", ".join(_names))
             except Exception as _exc:
                 print(f"Tools list error: {_exc}")
+        elif text == "brief":
+            # NEXUS_CLI_BRIEF_CMD
+            try:
+                from nexus import briefing as _b
+                _snap = _b.get_briefing(note_limit=5)
+                print(f"Brief ({_snap.get('generated_at')}) | Tier: {_snap.get('device_tier')} | Tools: {_snap.get('tool_count')} | Git: {_snap.get('git_branch')} (clean={_snap.get('git_clean')}) | Open notes: {_snap.get('open_notes_count')}")
+                for _n in _snap.get("open_notes", []):
+                    print(f"  - [#{_n.get('id')}] ({_n.get('tag')}) {_n.get('title')}")
+            except Exception as _exc:
+                print(f"Brief error: {_exc}")
         elif text == "status":
             # NEXUS_STATUS_UPGRADE
             try:
