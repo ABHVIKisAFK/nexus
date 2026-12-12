@@ -1,0 +1,31 @@
+name: Discord Repo Update
+
+on:
+  push:
+  pull_request:
+    types: [opened, closed]
+
+jobs:
+  notify-discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Update to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          EVENT_URL: ${{ github.event.compare || github.event.pull_request.html_url }}
+        run: |
+          jq -n \
+            --arg content "🔔 **GitHub Update**
+          **Repo:** $REPO ($BRANCH)
+          **Updated by:** $ACTOR
+          **Message:** $COMMIT_MSG
+          **Link:** $EVENT_URL" \
+            '{content: $content}' | \
+          curl -f -s -S -X POST "$WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d @-
+            
