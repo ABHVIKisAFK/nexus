@@ -2,7 +2,7 @@ import json
 import os
 import time
 
-from nexus import doctext, indexer, research, crawler, verify, discover, phone, sources, history, reader, ocr, vision
+from nexus import doctext, indexer, research, crawler, verify, discover, phone, sources, history, reader, ocr, vision, fileops, filetools
 
 KINDS = ["video", "audio", "image", "document", "other"]
 fmt_size = indexer.fmt_size
@@ -192,6 +192,10 @@ SCHEMAS.extend(ocr.SCHEMAS)
 TOOLS.update(ocr.TOOLS)
 SCHEMAS.extend(vision.SCHEMAS)
 TOOLS.update(vision.TOOLS)
+SCHEMAS.extend(fileops.SCHEMAS)
+TOOLS.update(fileops.TOOLS)
+SCHEMAS.extend(filetools.SCHEMAS)
+TOOLS.update(filetools.TOOLS)
 
 
 def run(name, raw_args):
