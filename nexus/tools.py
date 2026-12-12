@@ -334,3 +334,12 @@ try:
     TOOLS.update(_nexus_android_actions.TOOLS)
 except Exception:
     pass
+
+
+# NEXUS_APP_CONTROL_HOOK
+try:
+    from nexus import app_control as _nexus_app_control
+    SCHEMAS.extend(_nexus_app_control.SCHEMAS)
+    TOOLS.update(_nexus_app_control.TOOLS)
+except Exception as _app_control_error:
+    print("App control registration failed:", _app_control_error)
