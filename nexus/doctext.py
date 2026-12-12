@@ -7,7 +7,7 @@ import subprocess
 import time
 import zipfile
 
-from nexus import indexer
+from nexus import indexer, ocr
 
 TEXT_EXT = {".txt", ".md", ".csv"}
 MAX_CHARS = 500000
@@ -27,7 +27,7 @@ def connect():
     return db
 
 
-def extract(path, ext):
+def extract(path, ext, use_ocr=False):
     try:
         if ext == ".pdf":
             r = subprocess.run(
@@ -58,11 +58,13 @@ def extract(path, ext):
     text = text[:MAX_CHARS]
     need = 20 if ext == ".pdf" else 1
     if len(text.split()) < need:
+        if ext == ".pdf" and use_ocr:
+            return ocr.extract_scanned_pdf(path)
         return "no_text", ""
     return "ok", text
 
 
-def index_docs():
+def index_docs(use_ocr=False):
     db = connect()
     rows = db.execute(
         "SELECT path, ext, size, mtime FROM files WHERE kind='document'"
@@ -71,14 +73,16 @@ def index_docs():
         r[0]: (r[1], r[2])
         for r in db.execute("SELECT path, size, mtime FROM doctext")
     }
+    status_of = dict(db.execute("SELECT path, status FROM doctext"))
     counts = {}
     n = 0
     for path, ext, size, mtime in rows:
-        if known.get(path) == (size, mtime):
+        retry = use_ocr and ext == ".pdf" and status_of.get(path) == "no_text"
+        if known.get(path) == (size, mtime) and not retry:
             counts["unchanged"] = counts.get("unchanged", 0) + 1
             continue
         print(f"  reading {os.path.basename(path)} ...")
-        status, text = extract(path, ext)
+        status, text = extract(path, ext, use_ocr)
         db.execute("DELETE FROM doc_fts WHERE path=?", (path,))
         if status == "ok":
             db.execute("INSERT INTO doc_fts(path, body) VALUES(?,?)",
@@ -149,8 +153,10 @@ def stats():
 
 
 def tool_index(a):
-    return {"result": index_docs(), "note": "Run after 'rescan' for "
-            "new files. Files with status other than ok are NOT searchable."}
+    return {"result": index_docs(bool(a.get("ocr"))), "note": "Run after "
+            "'rescan' for new files. Files with status other than ok are "
+            "NOT searchable. Scanned PDFs are only searchable if ocr=true "
+            "was used (very slow on a phone; text may contain mistakes)."}
 
 
 def tool_search(a):
@@ -181,8 +187,9 @@ SCHEMAS = [
              "limit": {"type": "integer"}}, ["words"]),
     _schema("index_documents",
             "Read and index document text so it becomes searchable. Slow; "
-            "only do this when the user asks or searches find nothing.",
-            {}),
+            "only do this when the user asks or searches find nothing. "
+            "Set ocr=true to also read scanned PDFs with OCR (much slower).",
+            {"ocr": {"type": "boolean"}}),
 ]
 
 TOOLS = {"search_document_text": tool_search, "index_documents": tool_index}
@@ -191,13 +198,14 @@ TOOLS = {"search_document_text": tool_search, "index_documents": tool_index}
 def main():
     p = argparse.ArgumentParser(prog="nexus.doctext")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("index")
+    ix = sub.add_parser("index")
+    ix.add_argument("--ocr", action="store_true")
     sub.add_parser("stats")
     s = sub.add_parser("search")
     s.add_argument("words", nargs="+")
     a = p.parse_args()
     if a.cmd == "index":
-        print("Result:", index_docs())
+        print("Result:", index_docs(a.ocr))
     elif a.cmd == "stats":
         print(json.dumps(stats(), indent=1))
     else:

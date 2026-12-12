@@ -19,7 +19,7 @@ PER_DOMAIN = 60
 SKIP_HOSTS = ("facebook.com", "twitter.com", "x.com", "instagram.com",
               "youtube.com", "youtu.be", "linkedin.com", "pinterest.com",
               "t.me", "wa.me", "whatsapp.com", "play.google.com",
-              "apps.apple.com")
+              "apps.apple.com", "telegram.me", "telegram.org", "bit.ly")
 BAD = ("login", "signin", "sign-in", "signup", "register", "privacy",
        "terms-", "cookie", "logout", "javascript:", "mailto:", "tel:",
        "/cart", "checkout")
@@ -57,18 +57,60 @@ def _years(t):
     return {int(y) for y in re.findall(r"(?:19|20)\d{2}", t)}
 
 
-def _relevant(text, url, topic, qc, qy):
-    t = (text + " " + unquote(urlparse(url).path)).lower()
+# Subjects we can tell apart. A link that clearly names a DIFFERENT
+# subject than the one asked for is skipped. Links that name no subject at
+# all are still allowed.
+_SUBJECTS = {
+    "science": (r"(?<![a-z])(?:science|sci)(?![a-z])",
+                r"(?:social|computer|political|home|environmental|"
+                r"library)[\W_]*(?:science|sci)(?![a-z])"),
+    "sst": (r"(?<![a-z])(?:sst|social)(?![a-z])", None),
+    "maths": (r"(?<![a-z])math", None),
+    "physics": (r"(?<![a-z])(?:physics|phy)(?![a-z])", None),
+    "chemistry": (r"(?<![a-z])(?:chemistry|chem)(?![a-z])", None),
+    "biology": (r"(?<![a-z])(?:biology|bio)(?![a-z])", None),
+    "english": (r"(?<![a-z])(?:english|eng)(?![a-z])", None),
+    "hindi": (r"(?<![a-z])hindi(?![a-z])", None),
+    "sanskrit": (r"(?<![a-z])sanskrit(?![a-z])", None),
+    "computer": (r"(?<![a-z])(?:computer|informatics)(?![a-z])", None),
+}
+
+
+def _subjects(t):
+    """Which known subjects does this text mention?"""
+    t = t.lower()
+    out = set()
+    for name, (inc, exc) in _SUBJECTS.items():
+        u = re.sub(exc, " ", t) if exc else t
+        if re.search(inc, u):
+            out.add(name)
+    # "computer science" is one subject, "social science" another.
+    if re.search(r"computer[\W_]*(?:science|sci)(?![a-z])", t):
+        out.add("computer")
+    return out
+
+
+def _relevant(text, url, topic, qc, qy, qs=frozenset()):
     path = unquote(urlparse(url).path).lower()
+    t = (text + " " + path).lower()
+    if qs:
+        present = _subjects(t)
+        if present and not (present & qs):
+            return False
+    # If the search names a year, the link must mention one of them.
+    if qy and not (_years(t) & set(qy)):
+        return False
+    # "...-ms.pdf" is a marking scheme: count it for paper-like topics.
+    if re.search(r"[-_]ms\.pdf$", path) and any(
+            w in topic for w in ("sample", "paper", "papers", "question",
+                                 "questions", "sqp")):
+        topic = list(topic) + ["ms"]
     if any(w in path and w not in topic for w in NEG):
         return False
     if not any(w in t for w in topic):
         return False
     c = _classes(t)
     if qc and c and not (c & qc):
-        return False
-    y = _years(t)
-    if qy and y and not any(a == b for a in y for b in qy):
         return False
     return True
 
@@ -172,7 +214,8 @@ def _save_pdf(r, folder, hashes):
     return {"file": path, "bytes": size}
 
 
-def find_pdfs(a):
+def _crawl(a, seeds=None):
+    """Search (or use the given seed pages), crawl, download PDFs."""
     query = (a.get("query") or "").strip()
     if not query:
         return {"error": "query is required"}
@@ -188,6 +231,7 @@ def find_pdfs(a):
         topic = [k for k in kws if not k.isdigit()]
     qc = _classes(query.lower())
     qy = _years(query)
+    qs = _subjects(query.lower())
     if any(w in topic for w in ("sample", "paper", "papers",
                                 "question", "questions")):
         topic += ["sqp", "marking", "scheme"]
@@ -222,7 +266,10 @@ def find_pdfs(a):
 
     got_results = False
     for v in (query, query + " pdf download", query + " download"):
-        res = research.web_search({"query": v, "limit": 10})
+        if seeds:
+            res = {"results": [{"title": query, "url": u} for u in seeds]}
+        else:
+            res = research.web_search({"query": v, "limit": 10})
         for item in res.get("results", []):
             t = (item["title"] + " " + item["url"]).lower()
             if sum(1 for k in kws if k in t) < 2:
@@ -247,7 +294,7 @@ def find_pdfs(a):
             break
         negs, _, depth, url, ref, text = heapq.heappop(heap)
         host = urlparse(url).netloc
-        ok = _relevant(text, url, topic, qc, qy)
+        ok = _relevant(text, url, topic, qc, qy, qs)
         if urlparse(url).path.lower().endswith(".pdf") and not ok:
             skipped_irrelevant.append(url)
             continue
@@ -338,6 +385,33 @@ def find_pdfs(a):
                     "contents are not read yet."}
 
 
+# Limits a caller (the AI model) asks for are only ever raised to these
+# floors, never lowered, so a timid request cannot end a search early.
+# _crawl caps the PDF count at 30, so in practice it is always 30.
+FLOOR_PAGES, FLOOR_PDFS, FLOOR_SECONDS = 60, 40, 240
+
+
+def find_pdfs(a):
+    a = dict(a)
+    a["max_pages"] = max(int(a.get("max_pages") or 0), FLOOR_PAGES)
+    a["max_pdfs"] = max(int(a.get("max_pdfs") or 0), FLOOR_PDFS)
+    a["max_seconds"] = max(int(a.get("max_seconds") or 0), FLOOR_SECONDS)
+    r = _crawl(a, a.get("seeds") or None)
+    if "found" in r:
+        r["found"] = [{"file": os.path.basename(x["file"]),
+                       "kb": x["bytes"] // 1024} for x in r["found"]]
+        r.pop("skipped_sample", None)
+        r["blocked"] = r.get("blocked", [])[:3]
+        r["errors"] = r.get("errors", [])[:3]
+    why = r.get("stopped_because")
+    if why:
+        r["complete"] = (why == "ran out of promising links")
+        if not r["complete"]:
+            r["warning"] = ("Stopped early: " + why + ". There are "
+                            "probably more PDFs.")
+    return r
+
+
 SCHEMAS = [{"type": "function", "function": {
     "name": "find_pdfs",
     "description": "Search the web for sites likely to have a document "
@@ -351,95 +425,10 @@ SCHEMAS = [{"type": "function", "function": {
         "max_pdfs": {"type": "integer"},
         "max_pages": {"type": "integer"},
         "max_depth": {"type": "integer"},
-        "max_seconds": {"type": "integer"}},
+        "max_seconds": {"type": "integer"},
+        "seeds": {"type": "array", "items": {"type": "string"},
+                  "description": "Starting page URLs to crawl instead of "
+                                 "web search."}},
         "required": ["query"]}}}]
 
 TOOLS = {"find_pdfs": find_pdfs}
-
-
-_orig_find_pdfs = find_pdfs
-
-
-def find_pdfs(a):
-    seeds = a.get("seeds") or []
-    if not seeds:
-        return _orig_find_pdfs(a)
-    title = (a.get("query") or "").strip()
-    real = research.web_search
-    research.web_search = lambda b: {"results": [
-        {"title": title, "url": u} for u in seeds]}
-    try:
-        return _orig_find_pdfs(a)
-    finally:
-        research.web_search = real
-
-
-TOOLS["find_pdfs"] = find_pdfs
-SCHEMAS[0]["function"]["parameters"]["properties"]["seeds"] = {
-    "type": "array", "items": {"type": "string"},
-    "description": "Starting page URLs to crawl instead of web search."}
-
-
-_full_find_pdfs = find_pdfs
-
-
-def find_pdfs(a):
-    r = _full_find_pdfs(a)
-    if "found" in r:
-        r["found"] = [{"file": os.path.basename(x["file"]),
-                       "kb": x["bytes"] // 1024} for x in r["found"]]
-        r.pop("skipped_sample", None)
-        r["blocked"] = r.get("blocked", [])[:3]
-        r["errors"] = r.get("errors", [])[:3]
-    return r
-
-
-TOOLS["find_pdfs"] = find_pdfs
-
-
-_budget_find_pdfs = find_pdfs
-
-
-def find_pdfs(a):
-    a = dict(a)
-    a["max_pages"] = max(int(a.get("max_pages") or 0), 60)
-    a["max_pdfs"] = max(int(a.get("max_pdfs") or 0), 40)
-    a["max_seconds"] = max(int(a.get("max_seconds") or 0), 240)
-    r = _budget_find_pdfs(a)
-    why = r.get("stopped_because")
-    if why:
-        r["complete"] = (why == "ran out of promising links")
-        if not r["complete"]:
-            r["warning"] = ("Stopped early: " + why + ". There are "
-                            "probably more PDFs.")
-    return r
-
-
-TOOLS["find_pdfs"] = find_pdfs
-
-
-SKIP_HOSTS = SKIP_HOSTS + ("telegram.me", "telegram.org", "bit.ly")
-_rel_old = _relevant
-
-
-def _relevant(text, url, topic, qc, qy):
-    path = unquote(urlparse(url).path).lower()
-    if re.search(r"[-_]ms\.pdf$", path) and any(
-            w in topic for w in ("sample", "paper", "papers", "question",
-                                 "questions", "sqp")):
-        topic = list(topic) + ["ms"]
-    return _rel_old(text, url, topic, qc, qy)
-
-
-
-
-_rel_old2 = _relevant
-
-
-def _relevant(text, url, topic, qc, qy):
-    if qy:
-        t = (text + " " + unquote(urlparse(url).path)).lower()
-        y = _years(t)
-        if not (y & set(qy)):
-            return False
-    return _rel_old2(text, url, topic, qc, qy)
