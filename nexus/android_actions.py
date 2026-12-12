@@ -147,3 +147,63 @@ SCHEMAS = [
 TOOLS = {
     "android_action": _tool_android_action,
 }
+
+import re as _re
+
+_PKG_RE = _re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$")
+
+def manage_app_allowlist(action: str = "list", package: str | None = None) -> dict:
+    act = (action or "list").strip().lower()
+    if act == "list":
+        return {"ok": True, "action": "list", "allowed_packages": sorted(ALLOWED_PACKAGES)}
+
+    pkg = (package or "").strip()
+    if not _PKG_RE.match(pkg):
+        return {
+            "ok": False,
+            "action": act,
+            "error": "Invalid package name. Expected format like com.example.app.",
+        }
+
+    if act == "add":
+        ALLOWED_PACKAGES.add(pkg)
+        return {"ok": True, "action": "add", "package": pkg, "allowed_packages": sorted(ALLOWED_PACKAGES)}
+
+    if act == "remove":
+        existed = pkg in ALLOWED_PACKAGES
+        ALLOWED_PACKAGES.discard(pkg)
+        return {
+            "ok": True,
+            "action": "remove",
+            "package": pkg,
+            "removed": existed,
+            "allowed_packages": sorted(ALLOWED_PACKAGES),
+        }
+
+    return {"ok": False, "error": f"Unknown allowlist action: {act}. Use list, add, or remove."}
+
+def _tool_manage_app_allowlist(args: dict) -> dict:
+    return manage_app_allowlist(
+        action=args.get("action", "list"),
+        package=args.get("package"),
+    )
+
+SCHEMAS.append(
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_app_allowlist",
+            "description": "List, add, or remove allowed Android package names for guarded launch_app actions.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string"},
+                    "package": {"type": "string"},
+                },
+                "required": [],
+            },
+        },
+    }
+)
+
+TOOLS["manage_app_allowlist"] = _tool_manage_app_allowlist
