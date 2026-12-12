@@ -232,6 +232,21 @@ def main():
                     print(f"  - [#{_n.get('id')}] ({_n.get('tag')}) {_n.get('title')}")
             except Exception as _exc:
                 print(f"Brief error: {_exc}")
+        elif text == "provider" or text.startswith("provider "):
+            # NEXUS_CLI_PROVIDER_CMD
+            try:
+                from nexus import router as _r
+                _parts = text.split()
+                if len(_parts) == 1:
+                    _act, _chain = _r.get_active_provider()
+                    _cfgs = _r.provider_configs()
+                    _avail = ", ".join(f"{k}({'on' if v.get('configured') else 'off'})" for k, v in _cfgs.items())
+                    print(f"Active provider: {_act} | Fallback: {_chain} | {_avail}")
+                else:
+                    _info = _r.set_active_provider(_parts[1])
+                    print("Switched provider:", _info)
+            except Exception as _exc:
+                print(f"Provider error: {_exc}")
         elif text == "status":
             # NEXUS_STATUS_UPGRADE
             try:

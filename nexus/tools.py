@@ -326,3 +326,11 @@ try:
     TOOLS.update(_nexus_briefing.TOOLS)
 except Exception:
     pass
+
+# NEXUS_ANDROID_ACTIONS_HOOK
+try:
+    from nexus import android_actions as _nexus_android_actions
+    SCHEMAS.extend(_nexus_android_actions.SCHEMAS)
+    TOOLS.update(_nexus_android_actions.TOOLS)
+except Exception:
+    pass
