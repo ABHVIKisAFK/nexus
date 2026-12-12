@@ -2,7 +2,7 @@ import json
 import os
 import time
 
-from nexus import doctext, indexer, research, crawler, verify, discover, phone, sources, history, reader, ocr, vision, fileops, filetools, webfiles
+from nexus import doctext, indexer, research, crawler, verify, discover, phone, sources, history, reader, ocr, vision, fileops, filetools, webfiles, memory, shell, doctor, termux_api, planner, web_reader, automations, voice, sessions
 
 KINDS = ["video", "audio", "image", "document", "other"]
 fmt_size = indexer.fmt_size
@@ -198,6 +198,24 @@ SCHEMAS.extend(filetools.SCHEMAS)
 TOOLS.update(filetools.TOOLS)
 SCHEMAS.extend(webfiles.SCHEMAS)
 TOOLS.update(webfiles.TOOLS)
+SCHEMAS.extend(memory.SCHEMAS)
+TOOLS.update(memory.TOOLS)
+SCHEMAS.extend(shell.SCHEMAS)
+TOOLS.update(shell.TOOLS)
+SCHEMAS.extend(doctor.SCHEMAS)
+TOOLS.update(doctor.TOOLS)
+SCHEMAS.extend(termux_api.SCHEMAS)
+TOOLS.update(termux_api.TOOLS)
+SCHEMAS.extend(planner.SCHEMAS)
+TOOLS.update(planner.TOOLS)
+SCHEMAS.extend(web_reader.SCHEMAS)
+TOOLS.update(web_reader.TOOLS)
+SCHEMAS.extend(automations.SCHEMAS)
+TOOLS.update(automations.TOOLS)
+SCHEMAS.extend(voice.SCHEMAS)
+TOOLS.update(voice.TOOLS)
+SCHEMAS.extend(sessions.SCHEMAS)
+TOOLS.update(sessions.TOOLS)
 
 
 def run(name, raw_args):
@@ -211,3 +229,92 @@ def run(name, raw_args):
         return fn(args)
     except Exception as e:
         return {"error": str(e)}
+
+
+# NEXUS_DEVICE_CAPS_HOOK
+try:
+    from nexus import device_caps as _device_caps
+    SCHEMAS.extend(_device_caps.SCHEMAS)
+    TOOLS.update(_device_caps.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_NOTES_HOOK
+try:
+    from nexus import notes as _nexus_notes
+    SCHEMAS.extend(_nexus_notes.SCHEMAS)
+    TOOLS.update(_nexus_notes.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_GITOPS_HOOK
+try:
+    from nexus import gitops as _nexus_gitops
+    SCHEMAS.extend(_nexus_gitops.SCHEMAS)
+    TOOLS.update(_nexus_gitops.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_DOC_WRITER_HOOK
+try:
+    from nexus import doc_writer as _nexus_doc_writer
+    SCHEMAS.extend(_nexus_doc_writer.SCHEMAS)
+    TOOLS.update(_nexus_doc_writer.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_TEXT_TOOLS_HOOK
+try:
+    from nexus import text_tools as _nexus_text_tools
+    SCHEMAS.extend(_nexus_text_tools.SCHEMAS)
+    TOOLS.update(_nexus_text_tools.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_URL_FETCH_HOOK
+try:
+    from nexus import url_fetch as _nexus_url_fetch
+    SCHEMAS.extend(_nexus_url_fetch.SCHEMAS)
+    TOOLS.update(_nexus_url_fetch.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_CALC_TOOLS_HOOK
+try:
+    from nexus import calc_tools as _nexus_calc_tools
+    SCHEMAS.extend(_nexus_calc_tools.SCHEMAS)
+    TOOLS.update(_nexus_calc_tools.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_FILE_INSPECT_HOOK
+try:
+    from nexus import file_inspect as _nexus_file_inspect
+    SCHEMAS.extend(_nexus_file_inspect.SCHEMAS)
+    TOOLS.update(_nexus_file_inspect.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_FILE_INSPECT_HOOK
+try:
+    from nexus import file_inspect as _nexus_file_inspect
+    SCHEMAS.extend(_nexus_file_inspect.SCHEMAS)
+    TOOLS.update(_nexus_file_inspect.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_FILE_INSPECT_HOOK
+try:
+    from nexus import file_inspect as _nexus_file_inspect
+    SCHEMAS.extend(_nexus_file_inspect.SCHEMAS)
+    TOOLS.update(_nexus_file_inspect.TOOLS)
+except Exception:
+    pass
+
+# NEXUS_JSON_CHECK_HOOK
+try:
+    from nexus import json_check as _nexus_json_check
+    SCHEMAS.extend(_nexus_json_check.SCHEMAS)
+    TOOLS.update(_nexus_json_check.TOOLS)
+except Exception:
+    pass
